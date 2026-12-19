@@ -1,0 +1,8 @@
+HTTP/2 200 
+content-type: text/plain; charset=UTF-8
+server: Microsoft-IIS/10.0
+x-powered-by: PHP/8.5.14
+content-disposition: filename="last-30-days.csv"
+date: Sat, 19 Dec 2026 21:47:58 GMT
+content-length: 23729
+

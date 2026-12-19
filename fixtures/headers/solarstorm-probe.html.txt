@@ -1,0 +1,20 @@
+HTTP/2 404 
+server: GitHub.com
+content-type: text/html; charset=utf-8
+etag: W/"6b19a055-239b"
+content-security-policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'
+content-encoding: gzip
+x-github-request-id: B666:396852:6330E:A8898:6B26FBD5
+x-github-edge-region: eastus
+accept-ranges: bytes
+age: 0
+date: Sat, 19 Dec 2026 21:49:09 GMT
+via: 1.1 varnish
+x-served-by: cache-iad-khef600047-IAD
+x-cache: MISS
+x-cache-hits: 0
+x-timer: S1797716949.494581,VS0,VE18
+vary: Accept-Encoding
+x-fastly-request-id: d762b15bf098968481f7fe185684a040b1fbb51e
+content-length: 5142
+
