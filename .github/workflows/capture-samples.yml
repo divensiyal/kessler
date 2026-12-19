@@ -1,0 +1,25 @@
+name: capture-samples
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/capture_samples.sh', '.github/workflows/capture-samples.yml']
+permissions:
+  contents: write
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/capture_samples.sh
+      - name: Commit samples to the samples branch
+        run: |
+          git config user.name "kessler-bot"
+          git config user.email "kessler-bot@users.noreply.github.com"
+          mv fixtures /tmp/fixtures
+          git checkout --orphan samples
+          git rm -rf . >/dev/null
+          mv /tmp/fixtures fixtures
+          git add fixtures
+          git commit -m "samples $(date -u +%FT%TZ)"
+          git push -f origin samples

@@ -1,0 +1,19 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.numba_cache/
+# Node
+node_modules/
+frontend/dist/
+# Local data / outputs
+.env
+*.log
+data/
+out/
+site/
+fixtures/
+.DS_Store
