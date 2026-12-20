@@ -73,7 +73,9 @@ export default function EventDetail({ conj, detail, loading, simMs, onClose, onP
             <div key={o.norad} className="obj-card">
               <span className="small faint">{k === 0 ? "Object 1 (white)" : "Object 2 (amber)"}</span>
               <b>{o.name}</b>
-              <span className="small muted">NORAD {o.norad} · {TYPE_LABEL[o.type] ?? o.type} · {o.category}{o.operator ? ` · ${o.operator}` : ""}</span>
+              <span className="small muted">
+                NORAD {o.norad} · {[...new Set([TYPE_LABEL[o.type] ?? o.type, o.category, o.operator].filter(Boolean))].join(" · ")}
+              </span>
               <span className="small muted data">{Math.round(o.perigee_km)}–{Math.round(o.apogee_km)} km · {o.inclination.toFixed(1)}° · {o.maneuverable ? "can manoeuvre" : "cannot manoeuvre"}</span>
             </div>
           ))}
