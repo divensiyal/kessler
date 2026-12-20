@@ -9,10 +9,12 @@ fitted). A gradient-boosted tree model learns
 from the residual table (older TLE propagated to a newer TLE's epoch vs
 the newer TLE at its epoch, i.e. a later observed position).
 
-Evaluation is out-of-time: the model is trained on pairs whose target
-epoch is before a cut-off and scored on pairs after it, which mirrors how
-it is used (predicting the future). It is only switched on when it beats
-plain SGP4 on that held-out set.
+Evaluation is out-of-time, following Solarstorm's validation design (time-
+ordered split + embargo gap, always against a baseline): training pairs end
+before the cut-off minus an embargo, and test pairs start from element sets
+published after the cut-off, so the model is scored on TLEs it never saw -
+exactly how it is used (predicting the future). It is only switched on when
+it beats plain SGP4 on that held-out set.
 """
 
 from __future__ import annotations
@@ -42,6 +44,7 @@ TYPE_CODES = {"PAY": 0, "RB": 1, "DEB": 2}
 REGIME_CODES = {"LEO-low": 0, "LEO-mid": 1, "LEO-high": 2, "MEO": 3, "GEO": 4, "HEO": 5}
 MU = 398600.4418
 RE = 6378.137
+EMBARGO = pd.Timedelta(hours=12)
 
 
 def feature_frame(
@@ -140,9 +143,12 @@ def train_error_model(
     tb = to_unix(res["epoch_b"])
     X = feature_frame(res, res["dt_days"].to_numpy(), ta, tb, m, kp)
     Y = res[TARGETS].to_numpy()
+    # Out-of-time split with an embargo (the validation design Solarstorm uses):
+    # train pairs end before (cutoff - embargo); test pairs START after the cutoff,
+    # so the model is scored on element sets it has never seen - no shared TLEs.
     cut = res["epoch_b"].quantile(1 - test_frac)
-    tr = (res["epoch_b"] < cut).to_numpy()
-    te = ~tr
+    tr = (res["epoch_b"] < cut - EMBARGO).to_numpy()
+    te = (res["epoch_a"] >= cut).to_numpy()
     if tr.sum() < min_rows * 0.6 or te.sum() < 200:
         model.metrics["status"] = "collecting data"
         return model
@@ -171,6 +177,7 @@ def train_error_model(
     model.metrics.update(
         status="active" if model.active else "trained, not better than SGP4 - disabled",
         rows_train=int(tr.sum()), rows_test=int(te.sum()), cutoff=str(cut),
+        embargo_hours=EMBARGO.total_seconds() / 3600,
         objects=int(res["NORAD_CAT_ID"].nunique()),
         test_before=before, test_after=after,
         improvement_median=round(float(imp_med), 4), improvement_rmse=round(float(imp_rmse), 4),

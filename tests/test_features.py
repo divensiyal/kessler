@@ -127,3 +127,44 @@ def test_socrates_parser():
 def test_rtn_basis_orthonormal():
     B = rtn_basis(np.array([[7000.0, 100, 50]]), np.array([[0.1, 7.5, 0.3]]))[0]
     assert np.allclose(B @ B.T, np.eye(3), atol=1e-12)
+
+
+def test_ml_model_learns_drag_bias_out_of_time(catalog):
+    """In-track error that grows with propagation time and Kp is learnable; tested on later TLEs only."""
+    from kessler.ml.model import Corrector, train_error_model
+    from kessler.spaceweather import KpSeries
+
+    df = catalog.df[(catalog.df.PERIGEE_KM < 900) & (catalog.df.ECCENTRICITY < 0.02)].head(300)
+    times = pd.date_range("2026-12-01", "2026-12-21", freq="3h", tz="UTC")
+    kp = KpSeries(times, 2.0 + 3.0 * (np.sin(np.arange(len(times)) / 9.0) > 0.6))
+    rng = np.random.default_rng(0)
+    rows = []
+    for rec in df.to_dict("records"):
+        for _ in range(40):
+            ta = pd.Timestamp("2026-12-02", tz="UTC") + pd.Timedelta(hours=float(rng.uniform(0, 400)))
+            dt = float(rng.uniform(0.1, 4.0))
+            tb = ta + pd.Timedelta(days=dt)
+            kpm = kp.mean_between(np.array([ta.timestamp()]), np.array([tb.timestamp()]))[0]
+            bias = -0.25 * dt**2 * (kpm - 1.5) * (900 - rec["PERIGEE_KM"]) / 400
+            rows.append(
+                {
+                    "NORAD_CAT_ID": rec["NORAD_CAT_ID"],
+                    "epoch_a": ta,
+                    "epoch_b": tb,
+                    "dt_days": dt,
+                    "dR": rng.normal() * 0.1,
+                    "dT": bias + rng.normal() * 0.2,
+                    "dN": rng.normal() * 0.1,
+                    **{k: rec[k] for k in COLS[2:]},
+                }
+            )
+    res = pd.DataFrame(rows)
+    model = train_error_model(res, catalog.df, kp, min_rows=1000)
+    assert model.metrics["rows_test"] > 200
+    assert model.active and model.metrics["improvement_median"] > 0.2
+    corr = Corrector(model, catalog.df, kp)
+    idx = np.array([catalog.df.index.get_loc(df.index[0])])
+    r = np.array([[7000.0, 0, 0]])
+    v = np.array([[0, 7.5, 0]])
+    out = corr.correct(idx, np.array([pd.Timestamp("2026-12-12", tz="UTC").timestamp()]), r, v, np.array([3.0]))
+    assert out.shape == (1, 3) and np.linalg.norm(out - r) > 0
