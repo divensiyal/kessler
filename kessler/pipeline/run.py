@@ -27,6 +27,7 @@ from pathlib import Path
 import httpx
 import numpy as np
 import pandas as pd
+from overhead.catalog import CelesTrakError
 from sgp4.api import SatrecArray
 
 from ..assess import STATE_COLS, assess, covariance_teme
@@ -70,17 +71,30 @@ class State:
         return pd.read_parquet(f) if f.exists() else pd.DataFrame()
 
 
+def not_updated(exc: Exception) -> bool:
+    """CelesTrak's polite refusal: HTTP 403 'GP data has not updated since your last
+    successful download'. Overhead's client stops querying after it, so the whole
+    previous download is reused."""
+    return getattr(exc, "status", None) == 403 and "has not updated" in str(exc)
+
+
 def fetch_catalog(settings: Settings, state: State, metrics: RunMetrics, fixtures: str | None, reuse_min: float):
     """Latest catalog; reuses the previous run's download if it is fresh (CelesTrak asks
-    for one download per 2-hour update)."""
+    for one download per 2-hour update) or if CelesTrak says nothing has changed.
+    Sets metrics.info["catalog_reused_minutes"] whenever the cached download is used."""
     cached = state.p("catalog.parquet")
     meta_f = state.p("catalog_meta.json")
-    if fixtures is None and cached.exists() and meta_f.exists():
-        meta = json.loads(meta_f.read_text())
+    meta = json.loads(meta_f.read_text()) if fixtures is None and cached.exists() and meta_f.exists() else None
+
+    def reuse(reason: str):
+        age = (datetime.now(UTC) - datetime.fromisoformat(meta["fetched"])).total_seconds() / 60
+        metrics.info.update(catalog_reused_minutes=round(age, 1), catalog_reused_because=reason)
+        return Catalog.load(cached), meta["info"], pd.Timestamp(meta["fetched"])
+
+    if meta is not None:
         age = (datetime.now(UTC) - datetime.fromisoformat(meta["fetched"])).total_seconds() / 60
         if age < reuse_min:
-            metrics.info["catalog_reused_minutes"] = round(age, 1)
-            return Catalog.load(cached), meta["info"], pd.Timestamp(meta["fetched"])
+            return reuse("fresh")
     st = None
     if settings.spacetrack_user and settings.spacetrack_password and fixtures is None:
         from ..data.spacetrack import SpaceTrack
@@ -90,10 +104,16 @@ def fetch_catalog(settings: Settings, state: State, metrics: RunMetrics, fixture
         except Exception as exc:
             log.warning("Space-Track unavailable, using CelesTrak: %s", exc)
     try:
-        cat, info = load_catalog(
-            spacetrack=st, fixtures_dir=fixtures, celestrak_base_url=settings.celestrak_base_url,
-            user_agent=settings.user_agent,
-        )  # fmt: skip
+        try:
+            cat, info = load_catalog(
+                spacetrack=st, fixtures_dir=fixtures, celestrak_base_url=settings.celestrak_base_url,
+                user_agent=settings.user_agent,
+            )  # fmt: skip
+        except CelesTrakError as exc:
+            if meta is None or not not_updated(exc):
+                raise
+            log.info("CelesTrak has no new element sets since the last download; reusing it")
+            return reuse("celestrak unchanged")
         if st is not None and not state.p("history.parquet").exists():
             try:  # seed the TLE archive once
                 seed = st.history(14)
@@ -388,8 +408,15 @@ def watch(args, settings: Settings) -> int:
     m.info.update(now=now.isoformat())
     try:
         with m.stage("fetch") as rec:
-            cat, info, fetched = fetch_catalog(settings, state, m, args.fixtures, reuse_min=0)
+            # CelesTrak publishes every 2 hours; a download younger than ~100 min has nothing new
+            cat, info, fetched = fetch_catalog(settings, state, m, args.fixtures, reuse_min=100)
             rec.counts.update(objects=len(cat))
+        if "catalog_reused_minutes" in m.info:
+            m.info["skipped"] = "no new element sets since the last download"
+            log.info("watch: nothing new to check")
+            m.finish()
+            write_status(out, m, state.add_run(m.as_dict()))
+            return 0
         with m.stage("history") as rec:
             before, history, new = update_history(cat, state, fetched, settings, m, rec)
         model = UncertaintyModel.load(state.p("uncertainty.json"))

@@ -37,7 +37,13 @@ export default function SystemPanel({ runs }: { runs: RunRec[] }) {
               <td>{r.kind}</td>
               <td>{fmtAge(r.started)}</td>
               <td className="num">{r.seconds.toFixed(0)} s</td>
-              <td>{r.ok ? "✓ ok" : `✕ ${r.stages.find((s) => !s.ok)?.name ?? "failed"}`}</td>
+              <td>
+                {!r.ok
+                  ? `✕ ${r.stages.find((s) => !s.ok)?.name ?? "failed"}`
+                  : r.info?.skipped
+                    ? "✓ no new data"
+                    : "✓ ok"}
+              </td>
             </tr>
           ))}
         </tbody>
