@@ -241,6 +241,17 @@
 .globe .cesium-viewer-bottom {
   display: none;
 }
+.globe-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  background: #070f22;
+}
+.globe-fallback .notice {
+  max-width: 460px;
+}
 .legend {
   position: absolute;
   left: 0.75rem;

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Cartesian2,
   Cartesian3,
@@ -62,11 +62,18 @@ export default function Globe(props: Props) {
   const viewerRef = useRef<Viewer | null>(null);
   const layerRef = useRef<InstancedObjects | null>(null);
   const pairRef = useRef<{ points: PointPrimitive[]; lines: Polyline[]; link: Polyline; label: Label } | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
 
   // ---- viewer (Overhead's globe setup) ---------------------------------------
   useEffect(() => {
     if (!container.current) return;
-    const viewer = new Viewer(container.current, {
+    if (!hasWebGL()) {
+      setFailed("WebGL is not available");
+      return;
+    }
+    let viewer: Viewer;
+    try {
+      viewer = new Viewer(container.current, {
       baseLayer: ImageryLayer.fromProviderAsync(
         TileMapServiceImageryProvider.fromUrl(buildModuleUrl("Assets/Textures/NaturalEarthII")),
       ),
@@ -81,7 +88,14 @@ export default function Globe(props: Props) {
       infoBox: false,
       selectionIndicator: false,
       shouldAnimate: false,
-    });
+      });
+    } catch (e) {
+      // No WebGL (old GPU, disabled hardware acceleration, some headless browsers):
+      // keep every panel working and say why the globe is missing.
+      setFailed(e instanceof Error ? e.message.split("\n")[0] : String(e));
+      container.current.innerHTML = ""; // drop Cesium's half-built widget and its error dialog
+      return;
+    }
     viewerRef.current = viewer;
     const scene = viewer.scene;
     scene.globe.enableLighting = true;
@@ -270,5 +284,41 @@ export default function Globe(props: Props) {
     viewer.camera.flyTo({ destination: Cartesian3.multiplyByScalar(here, up / r, new Cartesian3()), duration: 1.8 });
   }, [props.focus.token, props.focus.mode, props.event]);
 
-  return <div ref={container} className="globe" aria-label="3D globe showing every tracked object in Earth orbit" />;
+  return (
+    <>
+      <div ref={container} className="globe" aria-label="3D globe showing every tracked object in Earth orbit" />
+      {failed && <GlobeFallback reason={failed} />}
+    </>
+  );
+}
+
+function hasWebGL(): boolean {
+  try {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
+function GlobeFallback({ reason }: { reason: string }) {
+  return (
+    <div className="globe-fallback">
+      <div className="notice small">
+        <b>The 3D view needs WebGL, which this browser didn't provide.</b> Turn on hardware acceleration or try another
+        browser. All the data panels still work. <span className="faint">({reason})</span>
+      </div>
+    </div>
+  );
+}
+
+/** Keeps a globe crash from taking the panels down with it. */
+export class GlobeBoundary extends Component<{ children: ReactNode }, { error: string | null }> {
+  state = { error: null as string | null };
+  static getDerivedStateFromError(e: unknown) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+  render() {
+    return this.state.error ? <GlobeFallback reason={this.state.error} /> : this.props.children;
+  }
 }

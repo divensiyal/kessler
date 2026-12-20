@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Globe, { simNow, type ClockState } from "./globe/Globe";
+import Globe, { GlobeBoundary, simNow, type ClockState } from "./globe/Globe";
 import TimeControl from "./components/TimeControl";
 import ConjunctionList from "./panels/ConjunctionList";
 import EventDetailPanel from "./panels/EventDetail";
@@ -193,6 +193,7 @@ export default function App() {
         </aside>
 
         <section className="globe-wrap">
+          <GlobeBoundary>
           <Globe
             objects={objects}
             state={state}
@@ -205,6 +206,7 @@ export default function App() {
             onHover={setHover}
             onTick={setSimMs}
           />
+          </GlobeBoundary>
           <div className="panel legend small">
             {counts &&
               (["PAY", "R/B", "DEB", "UNK"] as const).map((t) => (
