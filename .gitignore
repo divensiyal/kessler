@@ -17,3 +17,4 @@ frontend/dist/
 /site/
 /fixtures/
 .DS_Store
+frontend/public/data

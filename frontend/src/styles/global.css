@@ -1,0 +1,259 @@
+/*
+  Overhead design tokens.
+  Theme: the physics of seeing satellites. Night-sky surfaces; the only
+  accent is sunlit amber, and it always means "lit by the Sun / visible".
+  Type: one family (Archivo) used across its width axis:
+    expanded + heavy  -> wordmark, page titles, headline numbers
+    normal            -> reading text and controls
+    condensed + tabular figures -> dense data (tables, readouts)
+*/
+@import "@fontsource-variable/archivo/wdth.css";
+
+:root {
+  color-scheme: dark;
+
+  /* surfaces */
+  --night: #0d1830;
+  --twilight: #15223d;
+  --twilight-2: #1a2846;
+  --twilight-3: #23345a;
+  --hairline: rgba(230, 234, 242, 0.12);
+  --hairline-strong: rgba(230, 234, 242, 0.22);
+
+  /* ink */
+  --ink: #e6eaf2;
+  --ink-2: #a3adc2;
+  --ink-3: #7e879e;
+
+  /* meaning */
+  --sunlit: #f4b942; /* lit by the Sun / visible / selected */
+  --sunlit-ink: #1a1305;
+  --danger: #eb6263;
+
+  /* object categories (validated with the dataviz validator on --twilight) */
+  --cat-working: #338ced;
+  --cat-inactive: #a3adc2;
+  --cat-rocket: #00a888;
+  --cat-debris: #eb6263;
+  --cat-unknown: #6b7590;
+
+  /* twilight phases for the night band */
+  --sky-day: #3d5a8a;
+  --sky-civil: #2c4372;
+  --sky-nautical: #1f3159;
+  --sky-astro: #172645;
+  --sky-night: #0f1a33;
+
+  /* type */
+  --font: "Archivo Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --step--1: 0.8rem;
+  --step-0: 0.9375rem;
+  --step-1: 1.125rem;
+  --step-2: 1.4rem;
+  --step-3: 1.95rem;
+  --step-4: 2.75rem;
+
+  --radius: 6px;
+  --nav-h: 56px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--night);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--step-0);
+  line-height: 1.5;
+  font-stretch: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-stretch: 125%;
+  font-weight: 800;
+  line-height: 1.15;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+h1 {
+  font-size: var(--step-3);
+}
+h2 {
+  font-size: var(--step-2);
+}
+h3 {
+  font-size: var(--step-1);
+  font-weight: 700;
+}
+p {
+  margin: 0;
+}
+a {
+  color: var(--ink);
+  text-decoration-color: var(--hairline-strong);
+  text-underline-offset: 3px;
+}
+a:hover {
+  text-decoration-color: var(--sunlit);
+}
+
+.data {
+  font-stretch: 75%;
+  font-variant-numeric: tabular-nums;
+}
+.muted {
+  color: var(--ink-2);
+}
+.faint {
+  color: var(--ink-3);
+}
+.small {
+  font-size: var(--step--1);
+}
+
+:focus-visible {
+  outline: 2px solid var(--sunlit);
+  outline-offset: 2px;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.4em 0.85em;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius);
+  background: var(--twilight-2);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: var(--step--1);
+  white-space: nowrap;
+}
+.btn:hover {
+  border-color: var(--ink-3);
+}
+.btn[aria-pressed="true"],
+.btn.primary {
+  background: var(--sunlit);
+  border-color: var(--sunlit);
+  color: var(--sunlit-ink);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+}
+.field > span {
+  font-size: var(--step--1);
+  color: var(--ink-2);
+}
+.input,
+select.input {
+  width: 100%;
+  padding: 0.45em 0.6em;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius);
+  background: var(--night);
+}
+.input:focus {
+  border-color: var(--sunlit);
+  outline: none;
+}
+
+.panel {
+  background: rgba(21, 34, 61, 0.94);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+
+table.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-stretch: 75%;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--step--1);
+}
+.data-table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--hairline-strong);
+  padding: 0.4rem 0.5rem;
+}
+.data-table td {
+  border-bottom: 1px solid var(--hairline);
+  padding: 0.35rem 0.5rem;
+}
+.data-table td.num,
+.data-table th.num {
+  text-align: right;
+}
+
+.page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: calc(var(--nav-h) + 2rem) 1.25rem 4rem;
+}
+.page-head {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 70ch;
+  margin-bottom: 2rem;
+}
+
+.notice {
+  border-left: 3px solid var(--sunlit);
+  padding: 0.6rem 0.9rem;
+  background: var(--twilight);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.error {
+  border-left-color: var(--danger);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
