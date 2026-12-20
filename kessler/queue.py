@@ -22,7 +22,9 @@ producer's reaper puts it back once the worker's heartbeat expires).
 
 from __future__ import annotations
 
+import contextlib
 import json
+import threading
 import time
 import uuid
 from dataclasses import dataclass
@@ -38,7 +40,7 @@ class Job:
 
 
 class JobQueue:
-    def __init__(self, client: redis.Redis, run_id: str, max_attempts: int = 3, heartbeat_s: int = 30):
+    def __init__(self, client: redis.Redis, run_id: str, max_attempts: int = 3, heartbeat_s: int = 60):
         self.r = client
         self.run_id = run_id
         self.p = f"kessler:{run_id}"
@@ -72,15 +74,27 @@ class JobQueue:
             worker = key.decode().rsplit(":", 1)[-1]
             if self.r.exists(f"{self.p}:heartbeat:{worker}"):
                 continue
-            while self.r.lmove(key, f"{self.p}:pending", "RIGHT", "LEFT") is not None:
+            # back of the queue, so a stuck job can't starve fresh ones
+            while self.r.lmove(key, f"{self.p}:pending", "LEFT", "RIGHT") is not None:
                 n += 1
                 self.r.hincrby(f"{self.p}:metrics", "reaped", 1)
         return n
 
-    def wait(self, ids: list[str], timeout_s: float = 3600, poll_s: float = 0.5, on_progress=None) -> dict[str, bytes]:
+    def wait(
+        self,
+        ids: list[str],
+        timeout_s: float = 3600,
+        poll_s: float = 0.5,
+        on_progress=None,
+        alive=None,
+        stall_s: float = 900,
+    ) -> dict[str, bytes]:
+        """Block until every job has a result. Raises if a job dies, if `alive()`
+        says no worker is left, or if nothing finishes for `stall_s` seconds."""
         results: dict[str, bytes] = {}
-        t0 = time.time()
+        t0 = last = time.time()
         while len(results) < len(ids):
+            before = len(results)
             for jid in ids:
                 if jid not in results:
                     data = self.r.get(f"{self.p}:result:{jid}")
@@ -91,8 +105,15 @@ class JobQueue:
                 raise RuntimeError(f"jobs failed permanently: {sorted(dead & set(ids))}")
             if on_progress:
                 on_progress(len(results), len(ids))
-            if time.time() - t0 > timeout_s:
-                raise TimeoutError(f"{len(ids) - len(results)} jobs unfinished after {timeout_s}s")
+            if len(results) > before:
+                last = time.time()
+            if len(results) < len(ids):
+                if time.time() - t0 > timeout_s:
+                    raise TimeoutError(f"{len(ids) - len(results)} jobs unfinished after {timeout_s}s")
+                if time.time() - last > stall_s:
+                    raise TimeoutError(f"no job finished for {stall_s}s")
+                if alive is not None and not alive():
+                    raise RuntimeError("all workers exited with jobs still pending")
             self.reap()
             time.sleep(poll_s)
         return results
@@ -109,12 +130,30 @@ class JobQueue:
     def beat(self, worker: str) -> None:
         self.r.set(f"{self.p}:heartbeat:{worker}", "1", ex=self.heartbeat_s)
 
+    def start_heartbeat(self, worker: str) -> threading.Event:
+        """Beat every heartbeat_s/4 seconds from a background thread, so long
+        jobs are not mistaken for a dead worker. Set the returned event to stop."""
+        stop = threading.Event()
+
+        def run():
+            while not stop.wait(self.heartbeat_s / 4):
+                with contextlib.suppress(redis.RedisError):
+                    self.beat(worker)
+
+        self.beat(worker)
+        threading.Thread(target=run, daemon=True).start()
+        return stop
+
     def claim(self, worker: str, block_s: float = 2.0) -> Job | None:
         self.beat(worker)
         jid = self.r.blmove(f"{self.p}:pending", f"{self.p}:processing:{worker}", block_s, "LEFT", "RIGHT")
         if jid is None:
             return None
         jid = jid.decode()
+        if self.r.exists(f"{self.p}:result:{jid}"):  # a requeued duplicate of finished work
+            self.r.lrem(f"{self.p}:processing:{worker}", 1, jid)
+            self.r.hincrby(f"{self.p}:metrics", "duplicates_skipped", 1)
+            return self.claim(worker, block_s)
         key = f"{self.p}:job:{jid}"
         attempts = self.r.hincrby(key, "attempts", 1)
         self.r.hset(key, mapping={"worker": worker, "started": time.time()})

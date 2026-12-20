@@ -50,6 +50,7 @@ def worker_loop(redis_url: str, run_id: str, worker_id: str | None = None, idle_
             time.sleep(0.5)
     sats = Catalog.from_bytes(blob).satrec_array()
     log_event(log, "worker ready", worker=worker_id, objects=len(sats))
+    stop_beat = q.start_heartbeat(worker_id)
     done, idle_since = 0, time.time()
     while True:
         job = q.claim(worker_id)
@@ -68,6 +69,7 @@ def worker_loop(redis_url: str, run_id: str, worker_id: str | None = None, idle_
             q.fail(worker_id, job, traceback.format_exc())
             log.error("job failed: %s", exc, extra={"fields": {"worker": worker_id, "job": job.id}})
         idle_since = time.time()
+    stop_beat.set()
     log_event(log, "worker exit", worker=worker_id, jobs=done)
     return done
 
@@ -95,13 +97,15 @@ def run_redis(catalog: Catalog, jobs: list[ChunkJob], redis_url: str, n_workers:
             log_event(log, "queue progress", done=done, total=total, seconds=round(time.time() - t0, 1))
 
     try:
-        raw = q.wait(ids, timeout_s=3 * 3600, on_progress=progress)
+        raw = q.wait(ids, timeout_s=3 * 3600, on_progress=progress, alive=lambda: any(p.poll() is None for p in procs))
     finally:
         for p in procs:
             try:
                 p.wait(timeout=60)
             except subprocess.TimeoutExpired:
                 p.kill()
+        if any(p.returncode not in (0, None) for p in procs):
+            log.warning("some workers exited with errors: %s", [p.returncode for p in procs])
     results = [result_from_bytes(raw[i]) for i in ids]
     m = q.metrics()
     q.cleanup()
@@ -112,6 +116,7 @@ def run_redis(catalog: Catalog, jobs: list[ChunkJob], redis_url: str, n_workers:
         "job_seconds_total": round(m.get("job_seconds", 0.0), 1),
         "retries": int(m.get("failed_attempts", 0)),
         "reaped": int(m.get("reaped", 0)),
+        "duplicates_skipped": int(m.get("duplicates_skipped", 0)),
         "jobs_by_worker": {k.split(":", 1)[1]: int(v) for k, v in m.items() if k.startswith("done_by:")},
     }
     return results, info

@@ -44,3 +44,35 @@ def test_jobs_of_a_dead_worker_are_requeued(q):
     assert q.reap() == 1
     job = q.claim("w2", block_s=0.2)
     assert job.id == jid
+
+
+def test_long_jobs_keep_their_worker_alive_and_are_not_redone():
+    """Regression: jobs longer than the heartbeat TTL must not be requeued and redone."""
+    import time
+
+    q = JobQueue(fakeredis.FakeRedis(), "long", heartbeat_s=1)
+    ids = q.enqueue([{"n": k} for k in range(4)])
+    runs = []
+
+    def work(name):
+        stop = q.start_heartbeat(name)
+        while (job := q.claim(name, block_s=0.2)) is not None:
+            runs.append(job.payload["n"])
+            time.sleep(1.6)  # longer than the 1 s heartbeat TTL
+            q.complete(name, job, b"ok", 1.6)
+        stop.set()
+
+    threads = [threading.Thread(target=work, args=(f"w{k}",)) for k in range(2)]
+    for th in threads:
+        th.start()
+    q.wait(ids, timeout_s=20, poll_s=0.1)
+    for th in threads:
+        th.join()
+    assert sorted(runs) == [0, 1, 2, 3]  # each job ran exactly once
+    assert q.metrics().get("reaped", 0) == 0
+
+
+def test_wait_fails_fast_when_workers_are_gone(q):
+    ids = q.enqueue([{"n": 1}])
+    with pytest.raises(RuntimeError, match="workers exited"):
+        q.wait(ids, timeout_s=5, poll_s=0.05, alive=lambda: False)
