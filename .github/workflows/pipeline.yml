@@ -1,0 +1,120 @@
+name: Daily screening
+
+# Screens every tracked object against every other for the next 7 days,
+# assesses collision probability, plans avoidance manoeuvres, screens
+# upcoming launches, validates against SOCRATES, and publishes the results
+# to GitHub Pages. Heavy work runs here on a schedule; the site only serves
+# the precomputed files.
+on:
+  schedule:
+    - cron: "23 1 * * *" # 01:23 UTC daily (06:53 IST)
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["kessler/**", "frontend/**", "requirements.txt", ".github/workflows/pipeline.yml", "scripts/**"]
+
+concurrency:
+  group: kessler-state # daily and watch runs share state: never run two at once
+  cancel-in-progress: false
+
+permissions:
+  contents: write # state release + gh-pages
+  issues: write # open an issue when a run fails
+  actions: write # keep the schedule enabled
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    services:
+      redis: # the job queue for the screening workers
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      KESSLER_REDIS_URL: redis://localhost:6379/0
+      KESSLER_WORKERS: "4"
+      KESSLER_SPACETRACK_USER: ${{ secrets.SPACETRACK_USER }}
+      KESSLER_SPACETRACK_PASSWORD: ${{ secrets.SPACETRACK_PASSWORD }}
+      KESSLER_SOLARSTORM_API_URL: ${{ vars.SOLARSTORM_API_URL || 'https://divensiyal.github.io/solarstorm' }}
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      GH_TOKEN: ${{ github.token }}
+      NUMBA_CACHE_DIR: ${{ github.workspace }}/.numba_cache
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: .numba_cache
+          key: numba-${{ hashFiles('kessler/screening/kernel.py', 'requirements.txt') }}
+      - uses: actions/setup-node@v4
+        if: hashFiles('frontend/package-lock.json') != ''
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Restore pipeline state
+        run: scripts/state.sh pull
+      - name: Start from the currently published data
+        run: |
+          mkdir -p site/data
+          git clone -q --depth 1 -b gh-pages "https://github.com/${GITHUB_REPOSITORY}.git" prev 2>/dev/null \
+            && cp -r prev/data/. site/data/ || echo "nothing published yet"
+      - name: Choose where screening runs
+        id: exec
+        run: |
+          if [ -n "$MODAL_TOKEN_ID" ] && [ -n "$MODAL_TOKEN_SECRET" ]; then
+            pip install -q modal && modal deploy kessler/modal_app.py && echo "executor=modal" >> "$GITHUB_OUTPUT" \
+              || echo "executor=redis" >> "$GITHUB_OUTPUT"
+          else
+            echo "executor=redis" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run the daily pipeline
+        id: run
+        continue-on-error: true
+        run: python -m kessler.pipeline.run daily --state state --out site/data --executor ${{ steps.exec.outputs.executor }} 2>&1 | tee pipeline.log; exit ${PIPESTATUS[0]}
+      - name: Save pipeline state
+        if: always()
+        run: scripts/state.sh push
+      - name: Upload the full results CSV
+        if: always()
+        run: |
+          if [ -f site/data/conjunctions_full.csv.gz ]; then
+            gh release view latest-data >/dev/null 2>&1 || gh release create latest-data --title "Latest screening results" \
+              --notes "Full conjunction list from the most recent daily run (CSV, gzip). Updated every day."
+            gh release upload latest-data site/data/conjunctions_full.csv.gz --clobber
+          fi
+      - name: Build the website
+        if: hashFiles('frontend/package-lock.json') != ''
+        working-directory: frontend
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/
+        run: npm ci && npm run build
+      - name: Publish to GitHub Pages
+        if: always()
+        run: scripts/publish.sh site/data daily
+      - name: Keep logs for debugging
+        if: always()
+        run: |
+          mkdir -p /tmp/logs && cp pipeline.log site/data/status.json /tmp/logs/ 2>/dev/null || true
+          cd /tmp/logs && git init -q -b logs && git add -A && \
+          git -c user.name=kessler-bot -c user.email=kessler-bot@users.noreply.github.com commit -qm "daily $(date -u +%FT%TZ)" && \
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" logs || true
+      - name: Report a failed run
+        if: steps.run.outcome == 'failure'
+        run: |
+          body="The daily screening run failed: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          n=$(gh issue list --label pipeline-failure --state open --json number -q '.[0].number')
+          gh label create pipeline-failure --color d73a4a 2>/dev/null || true
+          if [ -n "$n" ]; then gh issue comment "$n" --body "$body"; else gh issue create --title "Pipeline failure" --label pipeline-failure --body "$body"; fi
+          exit 1
+      - name: Keep this schedule enabled
+        if: success()
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/pipeline.yml/enable" || true

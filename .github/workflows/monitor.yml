@@ -1,0 +1,52 @@
+name: Monitor
+
+# Uptime / freshness check: reads the live site's status.json and opens an
+# issue if the published data is stale or the last run failed; closes it
+# when things recover. (Alerting with nothing but GitHub.)
+on:
+  schedule:
+    - cron: "5 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check freshness of the published data
+        run: |
+          url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/data"
+          problems=""
+          runs=$(curl -sf "$url/runs.json") || problems="site unreachable ($url)"
+          if [ -z "$problems" ]; then
+            problems=$(python3 - "$runs" <<'PY'
+          import json, sys
+          from datetime import datetime, timezone
+          runs = json.loads(sys.argv[1]); now = datetime.now(timezone.utc); out = []
+          def last(kind):
+              rs = [r for r in runs if r["kind"] == kind]
+              return rs[-1] if rs else None
+          for kind, max_h in (("daily", 30), ("watch", 6)):
+              r = last(kind)
+              if r is None: out.append(f"no {kind} run yet"); continue
+              age = (now - datetime.fromisoformat(r["started"])).total_seconds() / 3600
+              if age > max_h: out.append(f"last {kind} run is {age:.1f} h old (limit {max_h} h)")
+              if not r["ok"]: out.append(f"last {kind} run failed at stage " + next((s["name"] for s in r["stages"] if not s["ok"]), "?"))
+          print("; ".join(out))
+          PY
+          )
+          fi
+          gh label create stale-data --color fbca04 --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          n=$(gh issue list --repo "$GITHUB_REPOSITORY" --label stale-data --state open --json number -q '.[0].number')
+          if [ -n "$problems" ]; then
+            echo "::warning::$problems"
+            if [ -n "$n" ]; then gh issue comment "$n" --repo "$GITHUB_REPOSITORY" --body "Still unhealthy: $problems"
+            else gh issue create --repo "$GITHUB_REPOSITORY" --title "Kessler data is stale or failing" --label stale-data --body "$problems"; fi
+          elif [ -n "$n" ]; then
+            gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Recovered: data is fresh and the last runs succeeded."
+          fi
+          echo "health: ${problems:-ok}"

@@ -1,0 +1,16 @@
+# Runtime dependencies (pinned for reproducible builds).
+# Overhead (project 1) provides the catalog client/parsers and SGP4 helpers.
+overhead @ git+https://github.com/divensiyal/overhead@09edc86d590d9bfeefb834bb408c614074b2bdf6#subdirectory=backend
+sgp4==2.27
+skyfield==1.55
+skyfield-data==7.0.0
+numpy==2.5.5
+pandas==3.1.2
+scipy==1.18.1
+numba==0.68.1
+pyarrow==26.0.1
+scikit-learn==1.10.0
+joblib==1.6.0
+httpx==0.29.0
+redis==8.2.1
+pydantic-settings==2.16.4

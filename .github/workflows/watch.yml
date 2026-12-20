@@ -1,0 +1,49 @@
+name: Manoeuvre watch
+
+# Every 2 hours (CelesTrak's update cycle): fetch new element sets, compare
+# each with what the previous one predicted, flag manoeuvres, refresh the
+# globe's orbital elements, and publish.
+on:
+  schedule:
+    - cron: "47 */2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: kessler-state
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      KESSLER_SPACETRACK_USER: ${{ secrets.SPACETRACK_USER }}
+      KESSLER_SPACETRACK_PASSWORD: ${{ secrets.SPACETRACK_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - run: scripts/state.sh pull
+      - name: Start from the currently published data
+        run: |
+          mkdir -p site/data
+          git clone -q --depth 1 -b gh-pages "https://github.com/${GITHUB_REPOSITORY}.git" prev 2>/dev/null \
+            && cp -r prev/data/. site/data/ || echo "nothing published yet"
+      - name: Watch for manoeuvres
+        id: run
+        continue-on-error: true
+        run: python -m kessler.pipeline.run watch --state state --out site/data
+      - if: always()
+        run: scripts/state.sh push
+      - if: always()
+        run: scripts/publish.sh site/data watch
+      - if: steps.run.outcome == 'failure'
+        run: exit 1
