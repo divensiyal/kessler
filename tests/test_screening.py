@@ -49,12 +49,14 @@ def test_kernel_matches_brute_force(catalog):
         found[(int(i), int(j))] = min(m, found.get((int(i), int(j)), 1e9))
     eph = propagate_grid(sats, T0, int(hours * 60) + 1, 60.0)
     n = eph.r.shape[1]
-    # Pre-filter pairs cheaply (closest coarse sample < 200 km), then brute force at 1 s.
+    # Pre-filter pairs cheaply, then brute force at 1 s. A pair that gets within 10 km
+    # mid-interval is at most 10 + 15.6 km/s * 30 s = 478 km apart at the nearest 60 s
+    # sample, so a 480 km pre-filter keeps every pair that could qualify.
     r = eph.r
     checked = missing = 0
     for i in range(n):
         d = np.linalg.norm(r[:, i + 1 :, :] - r[:, i : i + 1, :], axis=2).min(axis=0)
-        for jj in np.flatnonzero(d < 200.0):
+        for jj in np.flatnonzero(d < 480.0):
             j = i + 1 + jj
             dmin, tmin = brute_force_min(eph.r, eph.v, 60.0, i, j, 60)
             edge = tmin < 5 or tmin > hours * 3600 - 5
