@@ -16,6 +16,9 @@ line-length = 120
 target-version = "py312"
 extend-exclude = ["frontend", "data", "site"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["kessler"]
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 ignore = ["E741", "SIM108"]

@@ -15,6 +15,8 @@ else
   mkdir -p "$WORK/site" && git -C "$WORK/site" init -q -b gh-pages && FRESH=1
 fi
 cd "$WORK/site"
+git config user.name "kessler-bot"
+git config user.email "kessler-bot@users.noreply.github.com"
 if [ -d "$GITHUB_WORKSPACE/frontend/dist" ]; then
   # replace the app shell but keep data/ (overlaid below)
   find . -mindepth 1 -maxdepth 1 ! -name .git ! -name data -exec rm -rf {} +
@@ -27,8 +29,7 @@ cp -r "$GITHUB_WORKSPACE/$DATA/." data/
 rm -f data/conjunctions_full.csv.gz   # served from the data release instead (see workflow)
 touch .nojekyll
 git add -A
-git -c user.name="kessler-bot" -c user.email="kessler-bot@users.noreply.github.com" \
-  commit -qm "$KIND $(date -u +%FT%TZ)" || { echo "nothing to publish"; exit 0; }
+git commit -qm "$KIND $(date -u +%FT%TZ)" || { echo "nothing to publish"; exit 0; }
 if [ "$KIND" = "daily" ] && { [ "$(date -u +%u)" = "7" ] || [ "$FRESH" = "1" ]; }; then
   git checkout -q --orphan squashed && git commit -qm "site $(date -u +%FT%TZ) (weekly squash)"
   git push -qf "$REPO_URL" squashed:gh-pages

@@ -12,8 +12,8 @@ frontend/dist/
 # Local data / outputs
 .env
 *.log
-data/
-out/
-site/
-fixtures/
+/data/
+/out/
+/site/
+/fixtures/
 .DS_Store
