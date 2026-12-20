@@ -41,8 +41,10 @@ export function fmtRel(ms: number, now = Date.now()): string {
   else if (a < 172800) {
     const m = Math.round(a / 60); // round once, then split, so 14 h 59.6 min reads 15 h 0 min
     txt = `${Math.floor(m / 60)} h ${m % 60} min`;
+  } else {
+    const h = Math.round(a / 3600);
+    txt = `${Math.floor(h / 24)} d ${h % 24} h`;
   }
-  else txt = `${Math.floor(a / 86400)} d ${Math.round((a % 86400) / 3600)} h`;
   return s >= 0 ? `in ${txt}` : `${txt} ago`;
 }
 
