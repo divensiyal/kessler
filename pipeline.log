@@ -1,0 +1,30 @@
+{"ts": "2026-12-26T07:23:48.294+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage start", "stage": "fetch"}
+{"ts": "2026-12-26T07:23:48.937+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=csv \"HTTP/1.1 200 OK\""}
+{"ts": "2026-12-26T07:23:49.419+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://celestrak.org/NORAD/elements/gp.php?GROUP=visual&FORMAT=csv \"HTTP/1.1 200 OK\""}
+{"ts": "2026-12-26T07:23:49.513+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=csv \"HTTP/1.1 200 OK\""}
+{"ts": "2026-12-26T07:23:49.607+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://celestrak.org/NORAD/elements/gp.php?GROUP=last-30-days&FORMAT=csv \"HTTP/1.1 200 OK\""}
+{"ts": "2026-12-26T07:23:49.726+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://celestrak.org/NORAD/elements/gp.php?GROUP=fengyun-1c-debris&FORMAT=csv \"HTTP/1.1 200 OK\""}
+{"ts": "2026-12-26T07:23:49.844+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://celestrak.org/NORAD/elements/gp.php?GROUP=iridium-33-debris&FORMAT=csv \"HTTP/1.1 200 OK\""}
+{"ts": "2026-12-26T07:23:49.947+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://celestrak.org/NORAD/elements/gp.php?GROUP=cosmos-2251-debris&FORMAT=csv \"HTTP/1.1 200 OK\""}
+{"ts": "2026-12-26T07:23:50.167+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://celestrak.org/NORAD/elements/gp.php?SPECIAL=GPZ-PLUS&FORMAT=csv \"HTTP/1.1 200 OK\""}
+{"ts": "2026-12-26T07:23:50.411+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://celestrak.org/NORAD/elements/gp.php?SPECIAL=DECAYING&FORMAT=csv \"HTTP/1.1 200 OK\""}
+{"ts": "2026-12-26T07:23:50.537+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://celestrak.org/NORAD/elements/gp.php?GROUP=analyst&FORMAT=csv \"HTTP/1.1 200 OK\""}
+{"ts": "2026-12-26T07:23:50.900+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://celestrak.org/pub/satcat.csv \"HTTP/1.1 200 OK\""}
+{"ts": "2026-12-26T07:23:51.873+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage end", "stage": "fetch", "seconds": 3.58, "ok": true, "gp_source": "celestrak groups", "objects": 21559, "satcat_on_orbit": 35773, "coverage": 0.603}
+{"ts": "2026-12-26T07:23:51.873+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage start", "stage": "history"}
+{"ts": "2026-12-26T07:23:52.324+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage end", "stage": "history", "seconds": 0.45, "ok": true, "history_rows": 277440, "new_sets": 11461, "objects_with_history": 21540}
+{"ts": "2026-12-26T07:23:52.325+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage start", "stage": "maneuvers"}
+{"ts": "2026-12-26T07:23:54.860+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage end", "stage": "maneuvers", "seconds": 2.54, "ok": true, "checked": 7491, "flagged": 688}
+{"ts": "2026-12-26T07:23:54.860+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage start", "stage": "space_weather"}
+{"ts": "2026-12-26T07:23:55.004+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://services.swpc.noaa.gov/json/45-day-forecast.json \"HTTP/1.1 200 OK\""}
+{"ts": "2026-12-26T07:23:55.019+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json \"HTTP/1.1 200 OK\""}
+{"ts": "2026-12-26T07:23:55.308+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://divensiyal.github.io/solarstorm/api/forecast.json \"HTTP/1.1 404 Not Found\""}
+{"ts": "2026-12-26T07:23:55.547+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://divensiyal.github.io/solarstorm/api/v1/forecast.json \"HTTP/1.1 404 Not Found\""}
+{"ts": "2026-12-26T07:23:55.827+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://divensiyal.github.io/solarstorm/forecast.json \"HTTP/1.1 404 Not Found\""}
+{"ts": "2026-12-26T07:23:56.103+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://divensiyal.github.io/solarstorm/data/forecast.json \"HTTP/1.1 404 Not Found\""}
+{"ts": "2026-12-26T07:23:56.390+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://divensiyal.github.io/solarstorm/forecast/kp \"HTTP/1.1 404 Not Found\""}
+{"ts": "2026-12-26T07:23:56.557+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://celestrak.org/SpaceData/SW-Last5Years.csv \"HTTP/1.1 200 OK\""}
+{"ts": "2026-12-26T07:23:56.718+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage end", "stage": "space_weather", "seconds": 1.86, "ok": true, "source": "noaa-swpc", "storms": 0, "reference_kp": 3.44}
+{"ts": "2026-12-26T07:23:56.718+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage start", "stage": "uncertainty"}
+{"ts": "2026-12-26T07:23:56.824+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage end", "stage": "uncertainty", "seconds": 0.11, "ok": false}
+{"ts": "2026-12-26T07:23:56.824+00:00", "level": "ERROR", "logger": "kessler.pipeline", "msg": "daily run failed", "exc": "Traceback (most recent call last):\n  File \"/home/runner/work/kessler/kessler/kessler/pipeline/run.py\", line 330, in daily\n    residuals = compute_residuals(history)\n  File \"/home/runner/work/kessler/kessler/kessler/uncertainty/residuals.py\", line 82, in compute_residuals\n    t_days = (epochs - epochs[0]) / np.timedelta64(1, \"s\") / 86400.0\n              ~~~~~~~^~~~~~~~~~~\nTypeError: unsupported operand type(s) for -: 'numpy.ndarray' and 'Timestamp'\n"}
