@@ -1,0 +1,19 @@
+{"ts": "2027-01-02T07:51:34.966+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage start", "stage": "fetch"}
+{"ts": "2027-01-02T07:51:34.998+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage end", "stage": "fetch", "seconds": 0.03, "ok": true, "gp_source": "celestrak groups", "objects": 21555, "satcat_on_orbit": 35800, "coverage": 0.602}
+{"ts": "2027-01-02T07:51:34.998+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage start", "stage": "history"}
+{"ts": "2027-01-02T07:51:35.179+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage end", "stage": "history", "seconds": 0.18, "ok": true, "history_rows": 111560, "new_sets": 32, "objects_with_history": 21552}
+{"ts": "2027-01-02T07:51:35.180+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage start", "stage": "maneuvers"}
+{"ts": "2027-01-02T07:51:35.268+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage end", "stage": "maneuvers", "seconds": 0.09, "ok": true, "checked": 0, "flagged": 0}
+{"ts": "2027-01-02T07:51:35.269+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage start", "stage": "space_weather"}
+{"ts": "2027-01-02T07:51:35.440+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://services.swpc.noaa.gov/json/45-day-forecast.json \"HTTP/1.1 200 OK\""}
+{"ts": "2027-01-02T07:51:35.454+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json \"HTTP/1.1 200 OK\""}
+{"ts": "2027-01-02T07:51:35.587+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://divensiyal.github.io/solarstorm/api/forecast.json \"HTTP/1.1 404 Not Found\""}
+{"ts": "2027-01-02T07:51:35.671+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://divensiyal.github.io/solarstorm/api/v1/forecast.json \"HTTP/1.1 404 Not Found\""}
+{"ts": "2027-01-02T07:51:35.760+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://divensiyal.github.io/solarstorm/forecast.json \"HTTP/1.1 404 Not Found\""}
+{"ts": "2027-01-02T07:51:35.849+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://divensiyal.github.io/solarstorm/data/forecast.json \"HTTP/1.1 404 Not Found\""}
+{"ts": "2027-01-02T07:51:35.933+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://divensiyal.github.io/solarstorm/forecast/kp \"HTTP/1.1 404 Not Found\""}
+{"ts": "2027-01-02T07:51:36.220+00:00", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://celestrak.org/SpaceData/SW-Last5Years.csv \"HTTP/1.1 200 OK\""}
+{"ts": "2027-01-02T07:51:36.380+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage end", "stage": "space_weather", "seconds": 1.11, "ok": true, "source": "noaa-swpc", "storms": 0, "reference_kp": 2.99}
+{"ts": "2027-01-02T07:51:36.380+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage start", "stage": "uncertainty"}
+{"ts": "2027-01-02T07:51:36.422+00:00", "level": "INFO", "logger": "kessler.pipeline", "msg": "stage end", "stage": "uncertainty", "seconds": 0.04, "ok": false}
+{"ts": "2027-01-02T07:51:36.422+00:00", "level": "ERROR", "logger": "kessler.pipeline", "msg": "daily run failed", "exc": "Traceback (most recent call last):\n  File \"/home/runner/work/kessler/kessler/kessler/pipeline/run.py\", line 330, in daily\n    residuals = compute_residuals(history)\n  File \"/home/runner/work/kessler/kessler/kessler/uncertainty/residuals.py\", line 82, in compute_residuals\n    t_days = (epochs - epochs[0]) / np.timedelta64(1, \"s\") / 86400.0\n              ~~~~~~~^~~~~~~~~~~\nTypeError: unsupported operand type(s) for -: 'numpy.ndarray' and 'Timestamp'\n"}
